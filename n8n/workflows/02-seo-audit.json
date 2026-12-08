@@ -1,0 +1,167 @@
+{
+  "name": "03 - AI Content Generation",
+  "nodes": [
+    {
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "content-generate",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2.2,
+      "position": [
+        0,
+        0
+      ],
+      "id": "dad3dd46-2e93-43d0-acc7-bb475abdac2a",
+      "name": "Webhook",
+      "webhookId": "0acc607a-3f95-40bb-b8ab-a6a6f9cce7aa"
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "http://host.docker.internal:8000/api/v1/marketing/content/internal/generate/",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "X-N8N-Secret",
+              "value": "xontel-local-n8n-secret-123"
+            }
+          ]
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={\n  \"workspace_id\": \"{{ $json.body.workspace_id }}\",\n  \"content_type\": \"{{ $json.body.content_type }}\",\n  \"topic\": \"{{ $json.body.topic }}\",\n  \"target_keywords\": {{ JSON.stringify($json.body.target_keywords || []) }}\n}",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.5,
+      "position": [
+        224,
+        0
+      ],
+      "id": "c9ed8a71-7a62-4727-b0c7-56b201f687ac",
+      "name": "Generate Content Draft"
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 4
+          },
+          "conditions": [
+            {
+              "id": "c3ce9180-4993-4b3c-a791-bd099951bdc5",
+              "leftValue": "={{ $json.title }}",
+              "rightValue": "",
+              "operator": {
+                "type": "string",
+                "operation": "notEmpty",
+                "singleValue": true
+              }
+            },
+            {
+              "id": "5d20ed66-b0f2-4750-b8ea-e3d88e88affc",
+              "leftValue": "={{ $json.body }}",
+              "rightValue": "",
+              "operator": {
+                "type": "string",
+                "operation": "notEmpty",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.4,
+      "position": [
+        448,
+        0
+      ],
+      "id": "84c04274-4380-45b5-bf2b-2920ffc1b4bf",
+      "name": "Validate Generated Draft"
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "http://host.docker.internal:8000/api/v1/marketing/automation/callback/",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "X-N8N-Secret",
+              "value": "xontel-local-n8n-secret-123"
+            }
+          ]
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={\n  \"execution_id\": \"{{ $('Webhook').item.json.body.execution_id }}\",\n  \"content_id\": \"{{ $('Webhook').item.json.body.content_id }}\",\n  \"status\": \"COMPLETED\",\n  \"result\": {{ JSON.stringify($json) }}\n}",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.5,
+      "position": [
+        672,
+        -96
+      ],
+      "id": "26859ed8-3675-47be-b809-08a3c4967eeb",
+      "name": "Send Content Callback"
+    }
+  ],
+  "pinData": {},
+  "connections": {
+    "Webhook": {
+      "main": [
+        [
+          {
+            "node": "Generate Content Draft",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Generate Content Draft": {
+      "main": [
+        [
+          {
+            "node": "Validate Generated Draft",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Validate Generated Draft": {
+      "main": [
+        [
+          {
+            "node": "Send Content Callback",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1",
+    "binaryMode": "separate"
+  },
+  "versionId": "7caa9dad-37e7-432a-b0a9-fd3dd2ec1299",
+  "meta": {
+    "instanceId": "3a4bcb0bb7ee6dd09a4df83ff8463234e39ca29f0efa9c9967c79bb858c91123"
+  },
+  "nodeGroups": [],
+  "id": "ANEoQMTbP08gepj2",
+  "tags": []
+}

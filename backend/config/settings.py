@@ -169,14 +169,24 @@ SIMPLE_JWT = {
 
 N8N_SEO_AUDIT_WEBHOOK_URL = os.getenv(
     "N8N_SEO_AUDIT_WEBHOOK_URL",
-    "http://localhost:5678/webhook-test/seo-audit",
+    "http://localhost:5678/webhook/seo-audit",
 )
 
 
 
 AI_PROVIDER = os.getenv("AI_PROVIDER", "mock").lower()
 GEMINI_API_KEY = os.getenv("GEMINI_API_KEY", "")
-GEMINI_MODEL = os.getenv("GEMINI_MODEL", "gemini-2.0-flash")
+GEMINI_MODEL = os.getenv("GEMINI_MODEL", "gemini-3.5-flash-lite")
+GEMINI_FALLBACK_MODELS = [
+    m.strip()
+    for m in os.getenv(
+        "GEMINI_FALLBACK_MODELS",
+        "gemini-3.5-flash-lite,gemini-3.5-flash,gemini-3.1-flash-lite,gemini-3.8-flash",
+    ).split(",")
+    if m.strip()
+]
+GEMINI_TIMEOUT = float(os.getenv("GEMINI_TIMEOUT", "25"))
+GEMINI_THINKING_LEVEL = os.getenv("GEMINI_THINKING_LEVEL", "").strip().upper()
 OLLAMA_BASE_URL = os.getenv("OLLAMA_BASE_URL", "http://localhost:11434")
 OLLAMA_MODEL = os.getenv("OLLAMA_MODEL", "llama3.1")
 
@@ -184,5 +194,5 @@ OLLAMA_MODEL = os.getenv("OLLAMA_MODEL", "llama3.1")
 
 N8N_CONTENT_GEN_WEBHOOK_URL = os.getenv(
     "N8N_CONTENT_GEN_WEBHOOK_URL",
-    "http://localhost:5678/webhook-test/content-generate",
+    "http://localhost:5678/webhook/content-generate",
 )

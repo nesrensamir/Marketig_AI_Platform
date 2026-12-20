@@ -102,6 +102,7 @@ class ContentDetailView(APIView):
     """
     GET: View a generated content draft.
     PATCH: Allow a human to edit title, body, or SEO metadata before approving.
+    DELETE: Delete a draft (and its linked ApprovalRequest).
     """
 
     def _get_object(self, request, pk):
@@ -120,6 +121,11 @@ class ContentDetailView(APIView):
         serializer.is_valid(raise_exception=True)
         serializer.save()
         return Response(serializer.data, status=status.HTTP_200_OK)
+
+    def delete(self, request, pk):
+        content = self._get_object(request, pk)
+        content.delete()
+        return Response(status=status.HTTP_204_NO_CONTENT)
 
 
 class InternalContentGenerateView(APIView):

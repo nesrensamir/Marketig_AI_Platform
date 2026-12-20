@@ -1,6 +1,7 @@
 from rest_framework import status
 from rest_framework.response import Response
 from rest_framework.views import APIView
+from django.shortcuts import get_object_or_404
 
 from apps.accounts.models import MarketingWorkspace
 from apps.content.models import ApprovalRequest, GeneratedContent
@@ -281,3 +282,24 @@ class DashboardSummaryView(APIView):
             },
             status=status.HTTP_200_OK,
         )
+
+
+
+class CustomerInsightDetailView(APIView):
+    def delete(self, request, pk):
+        qs = CustomerInsight.objects.select_related("workspace")
+        if not request.user.is_platform_admin():
+            qs = qs.filter(workspace__company=request.user.company)
+        insight = get_object_or_404(qs, pk=pk)
+        insight.delete()
+        return Response(status=status.HTTP_204_NO_CONTENT)
+
+
+class OpportunityDetailView(APIView):
+    def delete(self, request, pk):
+        qs = MarketingOpportunity.objects.select_related("workspace")
+        if not request.user.is_platform_admin():
+            qs = qs.filter(workspace__company=request.user.company)
+        opportunity = get_object_or_404(qs, pk=pk)
+        opportunity.delete()
+        return Response(status=status.HTTP_204_NO_CONTENT)

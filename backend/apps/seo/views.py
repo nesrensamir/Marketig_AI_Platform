@@ -120,13 +120,20 @@ class SEOAuditListCreateView(APIView):
 
 
 class SEOAuditDetailView(APIView):
-    def get(self, request, pk):
-        user = request.user
+    def _get_object(self, request, pk):
         qs = SEOAudit.objects.select_related("website", "website__workspace").prefetch_related("issues")
-        if not user.is_platform_admin():
-            qs = qs.filter(website__workspace__company=user.company)
-        audit = get_object_or_404(qs, pk=pk)
+        if not request.user.is_platform_admin():
+            qs = qs.filter(website__workspace__company=request.user.company)
+        return get_object_or_404(qs, pk=pk)
+
+    def get(self, request, pk):
+        audit = self._get_object(request, pk)
         return Response(SEOAuditSerializer(audit).data, status=status.HTTP_200_OK)
+
+    def delete(self, request, pk):
+        audit = self._get_object(request, pk)
+        audit.delete()
+        return Response(status=status.HTTP_204_NO_CONTENT)
 
 
 class SEOIssueListView(APIView):
@@ -162,3 +169,14 @@ class InternalSEOAnalyzeView(APIView):
             return Response({"error": str(exc)}, status=status.HTTP_400_BAD_REQUEST)
         except Exception as exc:
             return Response({"error": f"Analysis failed: {exc}"}, status=status.HTTP_500_INTERNAL_SERVER_ERROR)
+
+
+
+class WebsiteDetailView(APIView):
+    def delete(self, request, pk):
+        qs = Website.objects.select_related("workspace")
+        if not request.user.is_platform_admin():
+            qs = qs.filter(workspace__company=request.user.company)
+        website = get_object_or_404(qs, pk=pk)
+        website.delete()
+        return Response(status=status.HTTP_204_NO_CONTENT)

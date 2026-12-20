@@ -37,6 +37,9 @@ class ApprovalRequestSerializer(serializers.ModelSerializer):
 
 class GeneratedContentSerializer(serializers.ModelSerializer):
     approval_id = serializers.SerializerMethodField()
+    reviewer_notes = serializers.SerializerMethodField()
+    reviewed_by = serializers.SerializerMethodField()
+    reviewed_at = serializers.SerializerMethodField()
 
     class Meta:
         model = GeneratedContent
@@ -53,14 +56,44 @@ class GeneratedContentSerializer(serializers.ModelSerializer):
             "target_keywords",
             "status",
             "approval_id",
+            "reviewer_notes",
+            "reviewed_by",
+            "reviewed_at",
             "created_at",
             "updated_at",
         ]
-        read_only_fields = ["id", "workspace", "opportunity", "status", "created_at", "updated_at"]
+        read_only_fields = [
+            "id",
+            "workspace",
+            "opportunity",
+            "status",
+            "created_at",
+            "updated_at",
+        ]
+
+    def _get_approval(self, obj):
+        if hasattr(obj, "approval_request"):
+            return obj.approval_request
+        return None
 
     def get_approval_id(self, obj):
-        if hasattr(obj, "approval_request"):
-            return str(obj.approval_request.id)
+        approval = self._get_approval(obj)
+        return str(approval.id) if approval else None
+
+    def get_reviewer_notes(self, obj):
+        approval = self._get_approval(obj)
+        return approval.reviewer_notes if approval else ""
+
+    def get_reviewed_by(self, obj):
+        approval = self._get_approval(obj)
+        if approval and approval.reviewed_by:
+            return approval.reviewed_by.username
+        return None
+
+    def get_reviewed_at(self, obj):
+        approval = self._get_approval(obj)
+        if approval and approval.reviewed_at:
+            return approval.reviewed_at.isoformat()
         return None
 
 

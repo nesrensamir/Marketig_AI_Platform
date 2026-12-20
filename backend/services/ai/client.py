@@ -35,27 +35,74 @@ class AIService:
         if not settings.GEMINI_API_KEY:
             raise AIServiceError("GEMINI_API_KEY is not set in .env")
 
-        url = (
-            f"https://generativelanguage.googleapis.com/v1beta/models/"
-            f"{settings.GEMINI_MODEL}:generateContent?key={settings.GEMINI_API_KEY}"
+        fallback_models = getattr(settings, "GEMINI_FALLBACK_MODELS", [])
+        candidate_models = list(
+            dict.fromkeys([settings.GEMINI_MODEL, *fallback_models])
         )
-        payload = {
-            "system_instruction": {"parts": [{"text": system_instruction}]},
-            "contents": [{"parts": [{"text": prompt}]}],
-            "generationConfig": {
-                "responseMimeType": "application/json",
-                "temperature": 0.2,
-            },
-        }
-        try:
-            with httpx.Client(timeout=30.0) as client:
-                resp = client.post(url, json=payload)
-                resp.raise_for_status()
-                data = resp.json()
-            raw_text = data["candidates"][0]["content"]["parts"][0]["text"]
-            return json.loads(raw_text)
-        except Exception as exc:
-            raise AIServiceError(f"Gemini request failed: {exc}") from exc
+        timeout = httpx.Timeout(
+            connect=10.0,
+            read=getattr(settings, "GEMINI_TIMEOUT", 25.0),
+            write=20.0,
+            pool=10.0,
+        )
+        headers = {"x-goog-api-key": settings.GEMINI_API_KEY}
+        retryable_statuses = {404, 429, 500, 502, 503, 504}
+        errors = []
+
+        with httpx.Client(timeout=timeout) as client:
+            for model in candidate_models:
+                url = (
+                    f"https://generativelanguage.googleapis.com/v1beta/models/"
+                    f"{model}:generateContent"
+                )
+                generation_config = {
+                    "responseMimeType": "application/json",
+                    "temperature": 0.2,
+                }
+                thinking_level = getattr(settings, "GEMINI_THINKING_LEVEL", "")
+                if not thinking_level and model.startswith(("gemini-3", "gemini-4")):
+                    thinking_level = "LOW"
+                if thinking_level:
+                    generation_config["thinkingConfig"] = {
+                        "thinkingLevel": thinking_level
+                    }
+
+                payload = {
+                    "system_instruction": {"parts": [{"text": system_instruction}]},
+                    "contents": [{"parts": [{"text": prompt}]}],
+                    "generationConfig": generation_config,
+                }
+
+                try:
+                    resp = client.post(url, headers=headers, json=payload)
+                    resp.raise_for_status()
+                    data = resp.json()
+                    parts = data["candidates"][0]["content"]["parts"]
+                    raw_text = next(
+                        (p["text"] for p in parts if not p.get("thought") and "text" in p),
+                        parts[0]["text"],
+                    )
+                    return json.loads(raw_text)
+                except httpx.TimeoutException as exc:
+                    errors.append(f"{model}: timed out after {timeout.read:.0f}s ({exc})")
+                    continue
+                except httpx.HTTPStatusError as exc:
+                    status_code = exc.response.status_code
+                    detail = exc.response.text[:200]
+                    errors.append(f"{model}: HTTP {status_code} ({detail})")
+                    if status_code in retryable_statuses:
+                        continue
+                    raise AIServiceError(
+                        f"Gemini HTTP {status_code} on {model}: {detail}"
+                    ) from exc
+                except Exception as exc:
+                    raise AIServiceError(
+                        f"Gemini request failed on {model}: {exc}"
+                    ) from exc
+
+        raise AIServiceError(
+            "All Gemini models failed: " + " | ".join(errors)
+        )
 
     def _call_ollama(self, prompt: str, system_instruction: str) -> dict:
         url = f"{settings.OLLAMA_BASE_URL.rstrip('/')}/api/generate"
